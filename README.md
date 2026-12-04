@@ -1,10 +1,21 @@
-# Forecasting quadruped motion with V-JEPA 2
+# Quadruped Motion Prediction using V-JEPA 2
 
-Does the next joystick command help predict what a moving quadruped will look like 0.4 seconds later? On 16 held-out Unitree Go1 trajectories, giving a small predictor the planned commands reduced future visual-feature MSE from **0.13308 to 0.07712**, a **42.1% reduction**. Giving the same predictor another trajectory’s commands raised MSE to **0.16838**. [Research report](REPORT.md) · [Scientific audit](audit/verification.txt) · [Simulation video](data/simulation.mp4)
+The idea behind this project is to explore how a world model could be used for quadruped motion planning. Before attempting actual control or planning, I wanted to address a simpler question: can knowing what action the robot is going to take help predict its future visual state?
 
-## Model
+The current experiment uses a simulated Unitree Go1, a frozen V-JEPA 2 encoder and a small action-conditioned prediction network. The prediction horizon is 0.4 seconds.
 
-Meta’s pretrained **V-JEPA 2 ViT-L** maps each two-frame RGB clip to a 16 × 16 grid of patch features. Spatial averaging yields a 1,024-dimensional vector. All 303,885,312 encoder parameters stay frozen. The **action-conditioned predictor** is a custom residual MLP inspired by V-JEPA 2-AC, initialized from scratch for this experiment. It uses zero weights from Meta’s original pretrained action-conditioned predictor.
+On 16 unseen trajectories, adding planned motion commands reduced the latent prediction MSE from **0.13308 to 0.07712**, an improvement of **42.1%**. When the correct commands were replaced with commands from other trajectories, the error increased to 0.16838.
+
+
+## Model architecture
+
+Instead of training a visual model from scratch, the project uses Meta's pretrained **V-JEPA 2 ViT-L** as a feature extractor. All 303,885,312 parameters of the encoder are kept frozen.
+
+Two consecutive RGB frames are passed through the encoder, producing a 16 × 16 grid of patch features. These features are averaged to obtain a 1,024-dimensional latent vector representing the current visual observation.
+
+A lightweight residual MLP then predicts how this vector will change based on the robot's current state and its planned actions. The approach is inspired by V-JEPA 2-AC, but the MLP is trained from scratch and does not use Meta's pretrained action-conditioned predictor weights.
+
+The overall architecture is shown below.
 
 ```mermaid
 flowchart TD
@@ -22,15 +33,50 @@ flowchart TD
     target --> loss
 ```
 
-The action-independent head uses the same current latent and state. The two heads have 227,392 and 228,928 trainable parameters respectively. Only the conditioned head receives the command sequence. Both predict a residual in the original latent space. [Predictor and training code](src/train.py)
+For comparison, there are two versions of the predictor:
 
-## Experiment
+- **Action-independent:** receives the current visual latent and robot state (227,392 trainable parameters).
+- **Action-conditioned:** receives the same inputs along with the upcoming motion commands (228,928 trainable parameters).
 
-- **Motion.** A released Go1 joystick policy drove MuJoCo at 50 Hz with 250 Hz physics. The simulator sampled RGB and state at 10 Hz and logged joint targets. Eighty independently seeded trajectories covered forward, backward and sideways movement, turns, stops and ramps on flat ground. Median path length was 6.32 m in 21.5 s. Maximum sampled trunk tilt was 7.92°. [Trajectory generator](src/simulate.py) · [Locomotion measurements](results/verification.json)
-- **Forecasts.** Each six-frame block supplied one disjoint past–future pair. The current state came from the end of the past clip. Four preplanned velocity commands spanned the forecast horizon. Later feedback-controller outputs stayed outside the predictor inputs. [Feature extraction](src/extract.py)
-- **Splits.** The train, validation and test sets contained 56, 8 and 16 complete trajectories, giving 2,016, 288 and 576 examples. Normalization used training data. Validation MSE selected checkpoints, with eight epochs of patience and a 60-epoch cap. Seed 17 was the primary fit. Seeds 29 and 43 repeated training on the same split. [Loss history](results/losses.csv) · [Evaluation code](src/evaluate.py)
+Both models predict the change in the latent vector rather than predicting the entire future vector directly. The predicted change is added to the current latent to obtain the forecast.
 
-## Held-out results
+[Training and predictor implementation](src/train.py)
+
+## Experimental setup
+
+### 1. Generating simulation data
+
+The Unitree Go1 is simulated in MuJoCo using the existing Go1 joystick locomotion policy. The controller operates at 50 Hz, physics runs at 250 Hz, and RGB frames and robot states are recorded at 10 Hz. Joint targets are recorded as well.
+
+A total of 80 independently seeded trajectories were generated on flat ground. They include forward, backward and sideways movement, turns, stops and gradual changes in velocity.
+
+The median distance travelled in 21.5 seconds was 6.32 m, and the maximum recorded body tilt was 7.92°.
+
+[Simulation code](src/simulate.py) | [Locomotion measurements](results/verification.json)
+
+### 2. Preparing the prediction inputs
+
+Each six-frame block provides one non-overlapping pair of past and future clips. The input consists of the current visual latent and 37 robot state values, taken at the end of the past clip.
+
+The action-conditioned model also receives four preplanned velocity commands covering the 0.4-second prediction horizon. Each command contains forward velocity, lateral velocity and yaw rate. Future outputs of the feedback controller are not given to the predictor, since those would not be available at prediction time.
+
+[Feature extraction code](src/extract.py)
+
+### 3. Training
+
+The dataset is split by entire trajectories so that the model is evaluated on motion sequences it has not seen during training.
+
+| Split | Trajectories | Samples |
+|---|---:|---:|
+| Training | 56 | 2,016 |
+| Validation | 8 | 288 |
+| Test | 16 | 576 |
+
+Normalization statistics are calculated using only the training data. Training runs for a maximum of 60 epochs, with early stopping after eight epochs without validation improvement. Seed 17 is the primary run, and seeds 29 and 43 are used to check whether the result is consistent.
+
+[Training history](results/losses.csv) | [Evaluation code](src/evaluate.py)
+
+## Results
 
 | Predictor | Latent MSE ↓ | Cosine similarity ↑ |
 |---|---:|---:|
@@ -39,19 +85,37 @@ The action-independent head uses the same current latent and state. The two head
 | Current visual vector, state and correct commands | **0.07712** | **0.98598** |
 | Same conditioned head, shuffled commands | 0.16838 | 0.96934 |
 
-All 16 test trajectories improved. The paired 95% bootstrap interval for relative MSE reduction was **39.8–44.3%**, resampling complete trajectories. Repeat fits yielded reductions of 40.4% and 41.1%. A single forecast from two RGB frames already in host memory took **28.1 ms median** on an NVIDIA L4, excluding rendering, image acquisition and disk I/O. [Metrics JSON](results/metrics.json) · [Per-trajectory scores](results/by_trajectory.csv)
+The action-conditioned model performs better on all 16 test trajectories. The 95% paired bootstrap confidence interval for the relative MSE reduction is 39.8–44.3%, based on resampling entire trajectories. The two additional training runs give improvements of 40.4% and 41.1%.
+
+The shuffled-command result is particularly useful because it shows that the correct action information matters to the prediction.
+
+A complete forecast takes a median of 28.1 ms on an NVIDIA L4 GPU when the two RGB frames are already available in host memory. This excludes rendering, image acquisition and disk I/O.
+
+[Detailed metrics](results/metrics.json) | [Per-trajectory results](results/by_trajectory.csv)
 
 ![Held-out MSE and cosine for four predictors, with one line per trajectory](results/model_comparison.png)
 
 ![Training and validation MSE by epoch, with selected checkpoints marked](results/training_loss.png)
 
-In a separate check, the simulator branched from 64 shared starting states under opposite yaw commands. The predictor matched each pair of forecasts to the corresponding simulated outcomes in **62 of 64 pairs**. It underestimated the size of the change, with predicted versus observed RMS separation of 0.215 versus 0.351. The images below are simulator renders. The model outputs visual vectors. [Paired-turn measurements](results/forks.csv)
+### Predicting different actions from the same state
+
+Another question is whether the model can distinguish between two possible actions when the robot starts from exactly the same state.
+
+For this experiment, the simulator is branched from 64 shared starting states, with one branch receiving a left-turn command and the other receiving a right-turn command.
+
+The model matched its predictions to the correct simulated outcomes in **62 out of 64 cases**. However, it underestimated the magnitude of the difference between the two outcomes (predicted RMS separation of 0.215 compared to an observed 0.351).
+
+This is a useful initial result for exploring action selection in a future planning system. The images below show the actual simulated outcomes, not images generated by the model. The predictor works in latent space.
+
+[Paired-turn results](results/forks.csv)
 
 ![Shared starting frame and the two simulated turn outcomes](results/paired_turns.png)
 
-## Reproduce the results
+## Running the project
 
-**Read the published result on any machine with Python 3.** This computes the primary improvement from the per-trajectory table using the standard library. Run commands from the repository root.
+### 1. Check the reported improvement
+
+The following command calculates the MSE improvement directly from the saved results. It only requires Python 3 and can be run from the repository root.
 
 ```bash
 python3 - <<'PY'
@@ -65,7 +129,11 @@ print(f'{100 * (1 - mse("conditioned") / mse("independent")):.4f}%')
 PY
 ```
 
-**Set up GPU inference.** The experiment used Ubuntu 22.04.5, Python 3.10.12, an NVIDIA L4 with 23,034 MiB VRAM, driver 580.196.07, PyTorch 2.8.0 with the CUDA 12.8 runtime, Transformers 4.57.3, MuJoCo 3.4.0 and ONNX Runtime 1.23.2. Headless rendering uses NVIDIA EGL. The lock file pins the environment. [Dependencies](requirements.lock) · [Recorded environment and timeline](results/run.json)
+### 2. Set up the environment
+
+The experiment was run on Ubuntu 22.04.5 with Python 3.10.12 and an NVIDIA L4 GPU (23,034 MiB VRAM, driver 580.196.07). The main dependencies are PyTorch 2.8.0 with CUDA 12.8, Transformers 4.57.3, MuJoCo 3.4.0 and ONNX Runtime 1.23.2. NVIDIA EGL is used for headless rendering.
+
+The dependency versions are saved in [requirements.lock](requirements.lock). [Run metadata](results/run.json) is also available for reference.
 
 ```bash
 mkdir -p .tools
@@ -77,7 +145,11 @@ export UV_CACHE_DIR="$PWD/.cache/uv"
 .tools/uv pip check --python .venv/bin/python
 ```
 
-**Replay the saved heads.** Git contains the six trained heads, their normalization buffers, the metrics, figures and demonstration video. The full experiment ZIP on the research VM also contains the raw recordings and original feature caches. With that ZIP available, set its path below. Evaluation writes into a temporary directory so the published measurements remain available for comparison.
+### 3. Evaluate the saved models
+
+The repository includes all six trained prediction heads, normalization buffers, metrics, plots and the simulation video. The full experiment ZIP on the research VM additionally contains the raw recordings and cached visual features.
+
+If the ZIP is available, set its path below to evaluate the saved weights without overwriting the existing results.
 
 ```bash
 archive=/path/to/go1-vjepa2-experiment.zip
@@ -93,7 +165,13 @@ cp -r results/weights "$replay/results/"
 .venv/bin/python src/evaluate.py --dir "$replay/results"
 ```
 
-**Run the pipeline from the simulator.** In a fresh checkout, the following commands download the pinned upstream assets, check the encoder on CUDA, collect 20 trajectories and extend to 80, then extract, train and evaluate. These commands write generated data and replace the result files in that checkout. [Asset downloader](scripts/fetch_assets.py) · [Predictor weights](results/weights)
+### 4. Run the complete pipeline
+
+To reproduce the experiment from the beginning, use the following commands in a fresh checkout. They download the required assets, check the encoder on CUDA, generate the simulation data, extract visual features, train the predictors and evaluate the results.
+
+Note that running the full pipeline generates new data and replaces existing result files in that checkout.
+
+[Asset downloader](scripts/fetch_assets.py) | [Saved model weights](results/weights)
 
 ```bash
 export MUJOCO_GL=egl
@@ -108,16 +186,4 @@ export MUJOCO_GL=egl
 .venv/bin/python src/verify.py
 ```
 
-The scientific audit replayed all six checkpoints and re-encoded all 5,888 main and branch clips exactly on the original VM using the original batch shapes. The audit records the checksum of the original experiment ZIP. This repository includes publication-specific documentation and ignore rules. [Scientific audit](audit/verification.txt)
-
-## Interpretation and limitations
-
-This experiment measures the value of planned high-level commands for one controller, one tracking camera and a single 0.4-second horizon. Simulator state supplies information that would require estimation on hardware. Body orientation, ground texture and shadows can contribute to the pooled visual target. The three training seeds share one split, and the 64 branch pairs come from 16 test trajectories.
-
-An action-and-state-only baseline would help isolate the value of the pretrained vision features. Contact prediction, rough terrain, longer rollouts and closed-loop control are open questions. The released policy supplied the locomotion behavior. Supervised regression trained the forecast heads. Using those heads to select actions in model-based reinforcement learning would require a separate test with task-level outcomes.
-
-## Upstream work
-
-Meta supplied the frozen V-JEPA 2 encoder and Hugging Face Transformers supplied its implementation and video processor. [V-JEPA 2](https://github.com/facebookresearch/vjepa2) · [Checkpoint](https://huggingface.co/facebook/vjepa2-vitl-fpc64-256) · [Transformers documentation](https://huggingface.co/docs/transformers/model_doc/vjepa2)
-
-Google DeepMind’s MuJoCo Playground supplied the Go1 joystick policy and simulator configuration. MuJoCo Menagerie supplied the Go1 meshes derived from Unitree Robotics’ robot description. The asset downloader records the revisions used. [Playground controller](https://github.com/google-deepmind/mujoco_playground/blob/07cd7c56cfca1fe807072f8a0f2ca42bda1988d4/rss2025/mujoco_playground/experimental/sim2sim/play_go1_joystick.py) · [Menagerie Go1 model and credits](https://github.com/google-deepmind/mujoco_menagerie/tree/526cc497b73413ecd990200b926be9357c6e6b26/unitree_go1) · [Go1 asset license](https://github.com/google-deepmind/mujoco_menagerie/blob/526cc497b73413ecd990200b926be9357c6e6b26/unitree_go1/LICENSE)
+All six saved checkpoints were evaluated again and all 5,888 clips were re-encoded on the original VM using the same batch shapes.

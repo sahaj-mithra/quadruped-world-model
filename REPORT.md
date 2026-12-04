@@ -1,51 +1,164 @@
-# Can planned actions improve a visual forecast of quadruped motion?
+# Exploring Action-Conditioned World Models for Quadruped Motion
 
-**Yes, for a short forecast in this simulator.** On 16 unseen Unitree Go1 trajectories, adding planned joystick commands to a predictor that already had the current video representation and robot state reduced future-latent MSE from **0.13308 to 0.07712**, a **42.1% reduction**. All 16 trajectories improved. Giving the same trained predictor commands from other trajectories increased MSE to **0.16838**. [Measurements](results/metrics.json) · [Per-trajectory scores](results/by_trajectory.csv)
+## Objective
 
-## Experiment
+The aim of this experiment is to explore whether a world model can predict the future behaviour of a quadruped robot more accurately when it is provided with information about its planned actions.
 
-We asked whether the next 0.4 seconds of commanded motion carry information about what a frozen V-JEPA 2 encoder will see. The visual model was Meta’s official `facebook/vjepa2-vitl-fpc64-256` checkpoint. We kept all 303,885,312 encoder parameters frozen. The custom lightweight predictor is inspired by V-JEPA 2-AC. It was trained here from random initialization and uses **zero weights from Meta’s original pretrained action-conditioned predictor**. [Meta implementation](https://github.com/facebookresearch/vjepa2) · [Transformers model documentation](https://huggingface.co/docs/transformers/model_doc/vjepa2)
+As a starting point, we use Meta's pretrained V-JEPA 2 as a visual encoder and build a lightweight action-conditioned predictor inspired by V-JEPA 2-AC.
 
-**Motion data.** We ran the published MuJoCo Playground Go1 joystick controller on its flat, feet-only contact model using Menagerie meshes. The first 20 trajectories were expanded to 80 before inspecting predictor scores. Each seed randomized the starting position, heading, joint angles, velocity and command sequence. Commands included forward and backward motion, lateral motion, turns, stops and ramps. Bounds were ±0.9 m/s forward, ±0.5 m/s lateral and ±1.6 rad/s yaw. A 50 Hz feedback controller drove 250 Hz physics. We recorded 256 × 256 RGB, state and timestamps at 10 Hz, plus all applied joint targets. [Go1 controller](https://github.com/google-deepmind/mujoco_playground/blob/07cd7c56cfca1fe807072f8a0f2ca42bda1988d4/rss2025/mujoco_playground/experimental/sim2sim/play_go1_joystick.py) · [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie)
+The initial results are promising. Across 16 unseen simulated Unitree Go1 trajectories, incorporating planned motion commands reduced the future latent prediction error by **42.1%** compared to a predictor without action information.
 
-The data show **stable simulated locomotion** under these conditions. Across 17,280 sampled frames, the lowest torso height was 0.225 m and the greatest trunk tilt was 7.92°. Over 21.5 seconds of recorded motion per trajectory, median horizontal path length was 6.32 m, with a range of 3.90–8.26 m. The demonstration is the first held-out trajectory. [Simulation MP4](data/simulation.mp4) · [Verification measurements](results/verification.json)
+## 1. Experimental Setup
 
-**Forecast construction.** Relative to the prediction time, the input frames were at −0.1 and 0.0 s. The target frames were at +0.3 and +0.4 s. Each pair occupied a separate six-frame block. Two distinct frames fill one native temporal tubelet, the shortest clip here that uses real motion. The checkpoint’s model card illustrates 64-frame video inference. We verified the short configuration on the L4. Its official processor and BF16 encoder produced 256 spatial tokens × 1,024 channels per clip. Averaging all tokens in float32 gave one 1,024-dimensional vector. We cached 5,888 encoded clips including the paired-turn evaluation. [Checkpoint card](https://huggingface.co/facebook/vjepa2-vitl-fpc64-256) · [Extraction measurements](results/extraction.json)
+### Visual encoder
 
-**Predictors.** Both MLPs map the current latent to 64 features, combine them with 37 current position and velocity values, use two 128-unit hidden stages and predict a residual added to the current latent. The conditioned version also projects four consecutive three-axis commands into the first hidden stage. Both use GELU. The conditioned model has 228,928 trainable parameters and the independent model has 227,392, a 0.68% difference. The complete command tape was generated before the rollout. Later feedback-controller joint targets depend on later sensor readings, so only the preplanned commands enter the forecast.
+The experiment uses Meta's official `facebook/vjepa2-vitl-fpc64-256` checkpoint. The encoder contains approximately 304 million parameters, all of which were kept frozen throughout the experiment.
 
-**Split and training.** We assigned entire independently seeded trajectories to train, validation and test sets (56 / 8 / 16), giving 2,016 / 288 / 576 disjoint examples. All input scalers and the scalar residual-loss scale were fitted on training trajectories. Each MLP used AdamW, learning rate 0.001, weight decay 0.001 and batches of 64. Training minimized scaled latent MSE, with a 60-epoch cap and patience of eight validation epochs. Both heads used identical minibatch order per seed and the same checkpoint-selection rule. Seed 17 was designated primary before evaluation. Seeds 29 and 43 repeated the fit on the same split.
+Rather than fine-tuning the entire model, a lightweight prediction network was trained on quadruped-specific simulation data. Its design is inspired by the action-conditioning concept in V-JEPA 2-AC, although it does not use the original pretrained action-conditioned predictor weights.
 
-## Held-out results
+References: [V-JEPA 2 implementation](https://github.com/facebookresearch/vjepa2) · [Pretrained checkpoint](https://huggingface.co/facebook/vjepa2-vitl-fpc64-256)
 
-| Predictor | MSE ↓ | Cosine similarity ↑ | Median head latency, ms |
-|---|---:|---:|---:|
-| Persistence | 0.21045 | 0.96179 | 0.005 |
-| Visual latent and state | 0.13308 | 0.97572 | 0.141 |
-| Visual latent, state and correct commands | **0.07712** | **0.98598** | 0.178 |
-| Same conditioned model, shuffled commands | 0.16838 | 0.96934 | 0.178¹ |
+### Simulation and data generation
 
-¹ The shuffled evaluation uses the same head. Its scores average 32 permutations of complete command sequences across distinct test trajectories. Every reassigned sequence differed from the original. The latency column measures single-example inference from GPU-resident features and excludes permutation setup. Persistence returns the cached input, so its timing chiefly measures host and synchronization overhead.
+A Unitree Go1 quadruped was simulated using MuJoCo Playground and the existing Go1 joystick-based locomotion controller.
 
-The paired 95% bootstrap interval for relative MSE reduction was **39.8–44.3%**, resampling whole test trajectories 10,000 times. This interval describes variability across trajectories for the primary fitted model. The two repeat fits reduced MSE by 40.4% and 41.1%. High persistence cosine similarity reflects how much the scene remains visually similar over 0.4 s. MSE and the shuffled-command test better resolve the effect of the planned motion here. [Model comparison graph](results/model_comparison.png)
+A total of 80 trajectories were generated with varying initial positions, orientations, joint configurations, velocities and motion commands. These included forward and backward movement, lateral movement, turning, stopping and gradual changes in velocity.
 
-| Primary model | Selected epoch | Train MSE | Validation MSE |
-|---|---:|---:|---:|
-| Action-independent | 5 | 0.12011 | 0.12831 |
-| Action-conditioned | 31 | 0.04239 | 0.07650 |
+The simulation settings were:
 
-The conditioned model’s training loss continued to fall beyond the selected epoch, while its validation loss plateaued. Feature extraction took 43.1 s end to end. Preprocessing, encoding, pooling and transfer averaged 5.34 ms per clip with batches up to 16. Starting with a real two-frame RGB clip already in host memory, a full warmed forecast took **28.1 ms median, 29.0 ms p95**. This excludes image acquisition, rendering and disk I/O. Re-encoding the entire test set one clip at a time gave a 42.0% MSE reduction. [Training curves](results/training_loss.png) · [Epoch history](results/losses.csv) · [Latency and replay checks](results/verification.json)
+| Parameter | Value |
+|---|---|
+| Physics frequency | 250 Hz |
+| Controller frequency | 50 Hz |
+| Data recording frequency | 10 Hz |
+| Image resolution | 256 × 256 |
+| Recorded duration per trajectory | 21.5 seconds |
+| Total recorded frames | 17,280 |
 
-## Same state, opposite turns
+The robot maintained stable locomotion across the generated trajectories. The maximum observed body tilt was 7.92°, and the median distance travelled per trajectory was 6.32 m.
 
-At four predetermined times on each held-out trajectory, we copied the simulator state and the controller’s previous action. Both branches received the same forward command, 0.55 m/s, with opposite yaw commands, ±1.3 rad/s. Both predictions used the same actual past clip and current state. For **62 of 64 pairs**, matching the two predictions to their own simulated targets gave lower total squared error than swapping the targets. The predicted left-minus-right difference had mean cosine 0.473 with the observed difference. Its RMS magnitude was 0.215, compared with 0.351 in the simulator. The model usually identified the direction of change and underestimated its size. An action-independent predictor gives identical forecasts for the two commands from a shared state. [Paired example](results/paired_turns.png) · [All 64 pairs](results/forks.csv)
+[Simulation video](https://github.com/sahaj-mithra/quadruped-world-model/blob/main/data/simulation.mp4) · [Simulation measurements](https://github.com/sahaj-mithra/quadruped-world-model/blob/main/results/verification.json)
 
-## Interpretation and next steps
+## 2. Prediction Approach
 
-This result supports short-horizon prediction of the **visual consequences of a high-level command** for a particular quadruped and fixed locomotion policy. The experiment used one flat world, one tracking-camera setup, privileged simulator state and one prediction horizon. Robot heading, floor texture and moving shadows can all affect a pooled visual target. Foot placement, contact accuracy, robustness to falls and long-horizon behavior remain unmeasured.
+The main idea is to predict how the robot's visual representation changes over a short period of time based on its current observation, physical state and intended movement.
 
-The previously trained locomotion policy supplied behavior. The new forecast heads learned by supervised regression on recorded transitions. A model-based RL or planning system could score candidate command sequences with such a predictor. Its control value still requires a closed-loop test with a task reward and measured outcomes.
+Two consecutive RGB frames are passed through the frozen V-JEPA 2 encoder. The resulting spatial tokens are averaged to obtain a 1,024-dimensional latent representation.
 
-The next experiment should hold out terrain and camera conditions and score heading, contact and body-velocity errors alongside latent MSE. If the action benefit persists, compare against an action-and-state model without vision, then use the same-state branching setup to test whether a planner selects better commands over longer horizons.
+The prediction target is the latent representation of the observation approximately 0.4 seconds into the future.
 
-The original 90-minute clock started at 02:34:53 UTC. Measurements, verification and reporting finished in 18.6 minutes of wall time, including the interruption. [Run timeline](results/run.json)
+The encoder's ability to process short, two-frame clips was verified on an NVIDIA L4 GPU. A total of 5,888 clips, including those used for the paired-turn evaluation, were encoded and cached for the experiments.
+
+Two predictors were developed for comparison:
+
+**Action-independent predictor**
+
+Receives the current visual latent representation and 37 robot state values, including position and velocity information, and predicts the future latent representation.
+
+**Action-conditioned predictor**
+
+Receives the same visual and robot state information, along with four consecutive planned motion commands representing forward velocity, lateral velocity and yaw rate.
+
+Both predictors use a lightweight MLP with GELU activations and a residual prediction mechanism. Their parameter counts are nearly identical, allowing a reasonably fair comparison.
+
+| Predictor | Trainable parameters |
+|---|---:|
+| Action-independent | 227,392 |
+| Action-conditioned | 228,928 |
+
+Only commands known before the prediction time are provided to the model. Future joint targets generated by the feedback controller are excluded to avoid leaking future information.
+
+## 3. Training
+
+The dataset was split at the trajectory level rather than randomly splitting individual frames. This ensures that the test trajectories are completely separate from those used during training.
+
+| Dataset | Trajectories | Samples |
+|---|---:|---:|
+| Training | 56 | 2,016 |
+| Validation | 8 | 288 |
+| Testing | 16 | 576 |
+
+Both predictors were trained under the same conditions using AdamW, a learning rate of 0.001, weight decay of 0.001 and a batch size of 64.
+
+Training was limited to 60 epochs with early stopping based on validation loss. The experiment was also repeated using three different training seeds to check the consistency of the results.
+
+[Training curves](https://github.com/sahaj-mithra/quadruped-world-model/blob/main/results/training_loss.png)
+
+## 4. Results
+
+The predictors were evaluated on the 16 held-out trajectories using mean squared error (MSE) and cosine similarity between the predicted and actual future latent representations.
+
+| Prediction method | MSE ↓ | Cosine similarity ↑ |
+|---|---:|---:|
+| Persistence baseline | 0.21045 | 0.96179 |
+| Visual latent + robot state | 0.13308 | 0.97572 |
+| Visual latent + robot state + actions | **0.07712** | **0.98598** |
+| Action-conditioned model with shuffled actions | 0.16838 | 0.96934 |
+
+The action-conditioned predictor achieved a **42.1% reduction in prediction error**, with improvements observed across all 16 test trajectories.
+
+The 95% bootstrap confidence interval for this improvement was 39.8–44.3%. The two additional training runs achieved improvements of 40.4% and 41.1%, indicating that the observed benefit was consistent across the tested training seeds.
+
+An additional experiment was conducted by providing the trained action-conditioned model with incorrect commands taken from other trajectories. The prediction error increased considerably, suggesting that the model was actually making use of the action information rather than simply benefiting from additional parameters.
+
+[Model comparison](https://github.com/sahaj-mithra/quadruped-world-model/blob/main/results/model_comparison.png) · [Detailed metrics](https://github.com/sahaj-mithra/quadruped-world-model/blob/main/results/metrics.json) · [Per-trajectory results](https://github.com/sahaj-mithra/quadruped-world-model/blob/main/results/by_trajectory.csv)
+
+### Inference performance
+
+| Operation | Median latency |
+|---|---:|
+| Action-independent prediction head | 0.141 ms |
+| Action-conditioned prediction head | 0.178 ms |
+| Complete visual encoding and prediction | 28.1 ms |
+
+The complete prediction latency was measured on an NVIDIA L4 GPU, starting with two RGB frames already available in host memory. Image acquisition, rendering and disk I/O were excluded.
+
+These preliminary measurements suggest that short-horizon latent prediction could potentially be incorporated into a real-time planning system, although deployment on actual robotic hardware remains to be evaluated.
+
+## 5. Predicting Different Actions from the Same State
+
+One of the more interesting experiments was to check whether the model could distinguish between different actions when the robot starts from exactly the same physical and visual state.
+
+The simulator state was copied at four predetermined points in each test trajectory. Two separate motion sequences were then simulated:
+
+- Forward movement with a left turn.
+- Forward movement with a right turn.
+
+Both predictions received the same initial visual representation and robot state. The only difference was the planned turning command.
+
+Across 64 such comparisons, the action-conditioned model produced predictions that matched their respective simulated outcomes more closely than the opposite outcomes in **62 cases**.
+
+The model generally captured the direction of the resulting change, although it tended to underestimate its magnitude.
+
+This is particularly relevant for future planning applications, where a robot may need to evaluate the possible consequences of multiple candidate actions before choosing one.
+
+[Paired-turn experiment](https://github.com/sahaj-mithra/quadruped-world-model/blob/main/results/paired_turns.png) · [Detailed comparison](https://github.com/sahaj-mithra/quadruped-world-model/blob/main/results/forks.csv)
+
+## 6. Observations and Limitations
+
+The experiment provides initial evidence that pretrained visual representations from V-JEPA 2 can be combined with robot state and planned actions to improve short-term predictions of quadruped motion.
+
+However, the current experiment is limited to a flat simulated environment, a fixed locomotion controller, a single camera configuration and a short prediction horizon. It also makes use of simulator-provided state information.
+
+The model currently predicts future visual representations rather than directly predicting physical quantities such as foot placement, contact forces or body stability. No conclusions can yet be drawn about its effectiveness in actual locomotion control or unfamiliar environments.
+
+It is also important to distinguish the existing locomotion policy, which controls the quadruped, from the newly trained world-model predictor, which learns to estimate the consequences of planned actions through supervised learning.
+
+## 7. Future Work
+
+The next stage of this work would involve:
+
+- Generating more diverse quadruped trajectories across uneven terrain, obstacles and different environmental conditions.
+- Evaluating predictions using physical quantities such as heading, body velocity and foot contact, alongside latent prediction error.
+- Comparing against a state-and-action predictor without visual information to understand the contribution of V-JEPA 2.
+- Extending the prediction horizon and investigating the accumulation of prediction errors.
+- Exploring model-based planning or reinforcement learning, where the world model evaluates candidate motion commands before they are executed.
+- Eventually evaluating the approach on a physical quadruped platform.
+
+The longer-term objective is to explore a hierarchical control architecture in which a world model supports higher-level motion planning and decision-making, while an existing locomotion controller handles low-level motor control.
+
+## Conclusion
+
+This experiment serves as an initial proof of concept for action-conditioned world modelling in quadruped robotics.
+
+The observed improvement in short-term prediction accuracy, along with the model's ability to distinguish between alternative actions from the same starting state, provides a useful foundation for further exploration of predictive planning and model-based robotic control.
