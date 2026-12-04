@@ -1,0 +1,47 @@
+{
+  "trajectories": 80,
+  "frames": 17280,
+  "frames_per_trajectory": 216,
+  "physical_duration_per_trajectory_s": 21.5,
+  "trajectory_path_m_min_median_max": [
+    3.899584531568861,
+    6.324273937521644,
+    8.2649325538564
+  ],
+  "min_torso_height_m": 0.22478678633537194,
+  "min_up_axis_z": 0.9904723811427527,
+  "max_tilt_deg": 7.915443218126695,
+  "proportion_frames_height_gt_0p20_and_up_gt_0p8": 1.0,
+  "observed_max_abs_command": [
+    0.8992261290550232,
+    0.49989548325538635,
+    1.5997017621994019
+  ],
+  "mp4": {
+    "codec": "h264",
+    "fps": 10.0,
+    "decoded_frames": 216,
+    "size": [
+      256,
+      256
+    ]
+  },
+  "replayed_test_mse": 0.07711532711982727,
+  "batch1_vs_cache_rms": {
+    "current": 0.02286970615386963,
+    "future": 0.022369233891367912
+  },
+  "matched_batch_max_abs_error": 0.0,
+  "replaced_batch_peers_max_abs_error": 0.0,
+  "batch1_test_mse": {
+    "independent": 0.13295236229896545,
+    "conditioned": 0.07710210233926773
+  },
+  "batch1_relative_mse_reduction_pct": 42.007722912142874,
+  "rgb_to_conditioned_prediction_ms": {
+    "p50": 28.0612905,
+    "p95": 28.992350499999997,
+    "repeats": 60
+  },
+  "latency_scope": "single real RGB clip in host memory, official preprocessing, encoder, float32 pooling and host cache boundary, then warmed CUDA head with resident state/command; excludes rendering, frame acquisition and disk I/O"
+}

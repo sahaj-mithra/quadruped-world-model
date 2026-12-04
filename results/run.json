@@ -1,0 +1,51 @@
+{
+  "date": "2026-12-04",
+  "start_utc": "2026-12-04T02:34:53+00:00",
+  "budget_minutes": 90,
+  "elapsed_seconds_through_reporting": 1113.19,
+  "stages": {
+    "cuda_smoke_passed": {
+      "completed_utc": "2026-12-04T02:37:34+00:00",
+      "elapsed_s": 161.59
+    },
+    "initial_20_trajectories": {
+      "completed_utc": "2026-12-04T02:40:16+00:00",
+      "elapsed_s": 323.72
+    },
+    "all_80_trajectories": {
+      "completed_utc": "2026-12-04T02:42:03+00:00",
+      "elapsed_s": 430.19
+    },
+    "extraction": {
+      "completed_utc": "2026-12-04T02:46:48+00:00",
+      "elapsed_s": 715.72
+    },
+    "all_six_fits": {
+      "completed_utc": "2026-12-04T02:46:56+00:00",
+      "elapsed_s": 723.78
+    },
+    "held_out_scoring": {
+      "completed_utc": "2026-12-04T02:47:34+00:00",
+      "elapsed_s": 761.38
+    },
+    "batch1_replay_and_video_verification": {
+      "completed_utc": "2026-12-04T02:50:50+00:00",
+      "elapsed_s": 957.86
+    },
+    "report": {
+      "completed_utc": "2026-12-04T02:53:26+00:00",
+      "elapsed_s": 1113.19
+    }
+  },
+  "environment": {
+    "os": "Ubuntu 22.04.5 LTS",
+    "python": "3.10.12",
+    "gpu": "NVIDIA L4",
+    "vram_mib": 23034,
+    "driver": "580.196.07",
+    "cuda_toolkit": "13.0.48",
+    "torch": "2.8.0+cu128",
+    "ram_reported_gib": 121,
+    "initial_disk_available_gib": 78
+  }
+}

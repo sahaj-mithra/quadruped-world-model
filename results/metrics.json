@@ -1,0 +1,267 @@
+{
+  "target": "frozen V-JEPA 2 ViT-L mean-pooled visual feature",
+  "horizon_seconds": 0.4,
+  "primary_seed": 17,
+  "shuffle_permutations": 32,
+  "split_trajectory_ids": {
+    "train": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79
+    ],
+    "val": [
+      2,
+      12,
+      22,
+      32,
+      42,
+      52,
+      62,
+      72
+    ],
+    "test": [
+      0,
+      1,
+      10,
+      11,
+      20,
+      21,
+      30,
+      31,
+      40,
+      41,
+      50,
+      51,
+      60,
+      61,
+      70,
+      71
+    ]
+  },
+  "sample_counts": {
+    "train": 2016,
+    "val": 288,
+    "test": 576
+  },
+  "seeds": {
+    "17": {
+      "test": {
+        "persistence": {
+          "mse": 0.21045487450869083,
+          "cosine_similarity": 0.9617944460155236
+        },
+        "independent": {
+          "mse": 0.13307843070813558,
+          "cosine_similarity": 0.9757168937681449
+        },
+        "conditioned": {
+          "mse": 0.07711532094981521,
+          "cosine_similarity": 0.9859765797025626
+        },
+        "shuffled": {
+          "mse": 0.1683786178408708,
+          "cosine_similarity": 0.9693421308572093
+        }
+      },
+      "fit": {
+        "independent": {
+          "parameters": 227392,
+          "epoch": 5,
+          "val_mse": 0.1283104121685028,
+          "train_mse": 0.12011348456144333
+        },
+        "conditioned": {
+          "parameters": 228928,
+          "epoch": 31,
+          "val_mse": 0.07649506628513336,
+          "train_mse": 0.04238739609718323
+        }
+      },
+      "paired": {
+        "relative_mse_reduction_pct": 42.052727448415226,
+        "trajectory_bootstrap_95pct": [
+          39.768287396333335,
+          44.288507568860936
+        ],
+        "trajectories_improved": 16,
+        "trajectories": 16
+      }
+    },
+    "29": {
+      "test": {
+        "persistence": {
+          "mse": 0.21045487450869083,
+          "cosine_similarity": 0.9617944460155236
+        },
+        "independent": {
+          "mse": 0.12947057547797966,
+          "cosine_similarity": 0.9763390106252499
+        },
+        "conditioned": {
+          "mse": 0.07713380621862598,
+          "cosine_similarity": 0.9859755408639709
+        },
+        "shuffled": {
+          "mse": 0.16679175730354878,
+          "cosine_similarity": 0.96962753817853
+        }
+      },
+      "fit": {
+        "independent": {
+          "parameters": 227392,
+          "epoch": 9,
+          "val_mse": 0.12874943017959595,
+          "train_mse": 0.10557898879051208
+        },
+        "conditioned": {
+          "parameters": 228928,
+          "epoch": 27,
+          "val_mse": 0.07649786025285721,
+          "train_mse": 0.045633260160684586
+        }
+      },
+      "paired": {
+        "relative_mse_reduction_pct": 40.42367855872789,
+        "trajectory_bootstrap_95pct": [
+          37.74888843598121,
+          42.822598218957154
+        ],
+        "trajectories_improved": 16,
+        "trajectories": 16
+      }
+    },
+    "43": {
+      "test": {
+        "persistence": {
+          "mse": 0.21045487450869083,
+          "cosine_similarity": 0.9617944460155236
+        },
+        "independent": {
+          "mse": 0.13176488627990085,
+          "cosine_similarity": 0.975944854836497
+        },
+        "conditioned": {
+          "mse": 0.07765765937640229,
+          "cosine_similarity": 0.985879647752477
+        },
+        "shuffled": {
+          "mse": 0.16786286306645104,
+          "cosine_similarity": 0.969427768037551
+        }
+      },
+      "fit": {
+        "independent": {
+          "parameters": 227392,
+          "epoch": 5,
+          "val_mse": 0.1278354674577713,
+          "train_mse": 0.1186022162437439
+        },
+        "conditioned": {
+          "parameters": 228928,
+          "epoch": 33,
+          "val_mse": 0.07618552446365356,
+          "train_mse": 0.04094632342457771
+        }
+      },
+      "paired": {
+        "relative_mse_reduction_pct": 41.06346419831577,
+        "trajectory_bootstrap_95pct": [
+          39.02410229300035,
+          42.92794468498825
+        ],
+        "trajectories_improved": 16,
+        "trajectories": 16
+      }
+    }
+  },
+  "counterfactual": {
+    "pairs": 64,
+    "test_trajectories": 16,
+    "paired_matching_correct": 62,
+    "tied": 0,
+    "mean_difference_cosine": 0.47345744288759306,
+    "predicted_difference_rms": 0.21523402631282806,
+    "actual_difference_rms": 0.35115334755775107,
+    "contrast_mse": 0.09531106799840927,
+    "zero_contrast_mse": 0.12330867350101471,
+    "first_pair": {
+      "trajectory": 0,
+      "block": 5,
+      "actual_rms": 0.3025507628917694,
+      "predicted_rms": 0.16765671968460083,
+      "difference_cosine": 0.399353563785553,
+      "matching_correct": 1
+    }
+  },
+  "head_latency_ms": {
+    "persistence": {
+      "p50": 0.00524,
+      "p95": 0.00600045,
+      "repeats": 200
+    },
+    "independent": {
+      "p50": 0.1409995,
+      "p95": 0.15699999999999997,
+      "repeats": 200
+    },
+    "conditioned": {
+      "p50": 0.177595,
+      "p95": 0.20057704999999998,
+      "repeats": 200
+    }
+  },
+  "latency_method": "GPU-resident float32 inputs, batch one, warm-up 20, host wall clock through CUDA synchronization. Persistence returns an existing vector. Shuffled reuses the conditioned head."
+}
