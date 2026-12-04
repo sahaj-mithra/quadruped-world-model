@@ -1,0 +1,30 @@
+Scientific and reproducibility audit | 2026-12-04 UTC
+Project root /home/ubuntu/robotics
+
+Result
+The reported 0.4-second latent prediction comparison reproduces from the six saved MLP checkpoints. The original experimental files were read in place. All audit scoring was inference-only.
+
+Held-out measurements, primary seed 17
+Method                          MSE          Cosine
+Persistence                     0.21045487   0.96179445
+Current latent and state        0.13307843   0.97571689
+Latent, state and commands      0.07711532   0.98597658
+Conditioned with shuffled plan  0.16837862   0.96934213
+Relative MSE reduction was 42.0527%. All 16 test trajectories improved. A paired 10,000-draw whole-trajectory bootstrap reproduced the interval 39.7683% to 44.2885%. Seeds 29 and 43 yielded 40.4237% and 41.0635% on the same split.
+
+Audit method and checks
+* Reloaded all six checkpoint files and ran forward inference. Recomputed MSE and cosine in float64, including all 32 saved-protocol shuffled-plan permutations. Each permutation substituted a different plan from another held-out trajectory. All 192 per-trajectory rows matched within floating-point precision. Maximum absolute discrepancy for any aggregate MSE or cosine was 4.49e-9 or less.
+* Recomputed each selected checkpoint's training and validation MSE. Each selected epoch matched the minimum validation loss in its logged history. The primary selected epochs were 5 and 31. Train/validation MSE was 0.120113/0.128310 for the independent head and 0.042387/0.076495 for the conditioned head. Every stored normalization buffer matched statistics computed solely on training examples using the original device and arithmetic.
+* Confirmed 56/8/16 disjoint trajectory IDs, 80 distinct simulation seeds, 80 distinct initial recorded states, and 2,016/288/576 examples. All 17,280 main-trajectory frames had distinct SHA-256 digests. Each six-frame block had two past and two future frames and shared no selected frames with another block.
+* Traced every main-example state and four-command plan to the raw recordings. At forecast time zero, only RGB at -0.1 and 0 s and the 0 s state entered the head. Targets used RGB at +0.3 and +0.4 s. Command tapes were drawn in advance. The later feedback-controller joint targets never entered head inputs. The training loader reads all partitions into memory, but fit and model selection use only train and validation respectively.
+* Re-encoded all 5,888 main and branch clips using the frozen official checkpoint and original batch shapes. Maximum absolute discrepancy from the float32 feature caches was zero. The model file matched its pinned SHA-256. Distinct batch sizes can produce small BF16 numerical differences.
+* Confirmed all 64 branch origins matched the original held-out state and time, and each pair used the same past feature and state. Replayed both predictions and compared correctly assigned squared errors with swapped targets. Matches were correct on 62/64 pairs. Predicted versus observed RMS separation was 0.2152 versus 0.3512. The four pairs per trajectory share a trajectory.
+* Verified the locomotion summaries against raw states. Decoded all 216 video frames, H.264 at 10 fps, 256 x 256. Regenerated all three figures in a temporary directory and matched every output pixel. Read the source, report, README, results tables and arrays. The installed environment passed its dependency check.
+* The archive passed ZIP CRC verification. SHA-256 comparisons confirmed that all 177 archived files match their working-tree counterparts byte for byte. Archive size is 717,148,172 bytes. Archive SHA-256 is 61e115481592f8ff3073170d228af803d6c4e5d70e056900877282d5290b1dda.
+
+Limits of inference and reproducibility
+* The evidence concerns high-level command conditioning for the frozen controller, one robot, flat terrain, one tracking camera and one short horizon. All splits share that simulator, policy and command distribution. Inputs include privileged MuJoCo state.
+* The endpoint is mean-pooled visual-feature error. Camera-relative heading, floor texture and shadows can contribute. Foot contact, task reward, multi-step planning and physical transfer were outside the experiment. The two-frame clip is one temporal tubelet. The data do not isolate the benefit of visual pretraining over an action-and-state-only model or another encoder.
+* All three training seeds reuse the same split. The bootstrap interval conditions on the primary fitted head and sampled trajectories. It does not describe uncertainty across environments or hardware. Stable upright movement on this task is a limited locomotion check.
+* Latency figures are the original synchronized L4 measurements. The 28.1 ms batch-one median starts with RGB resident in host memory and excludes acquisition, rendering and disk I/O. The shuffled condition shares the same head timing. Timing was not rebenchmarked during this audit.
+* Exact cache replay was tested on this VM. Fresh installation and independent training reproduction were outside the requested audit. The archive contains the raw recordings, caches, source and trained heads. A fresh raw-to-feature run also needs the external pinned V-JEPA checkpoint, Go1 controller and meshes, and a compatible CUDA/EGL environment. The audit files are separate from the completed archive.
