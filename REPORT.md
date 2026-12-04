@@ -16,7 +16,8 @@ The experiment uses Meta's official `facebook/vjepa2-vitl-fpc64-256` checkpoint.
 
 Rather than fine-tuning the entire model, a lightweight prediction network was trained on quadruped-specific simulation data. Its design is inspired by the action-conditioning concept in V-JEPA 2-AC, although it does not use the original pretrained action-conditioned predictor weights.
 
-References: [V-JEPA 2 implementation](https://github.com/facebookresearch/vjepa2) · [Pretrained checkpoint](https://huggingface.co/facebook/vjepa2-vitl-fpc64-256)
+References: [V-JEPA 2 implementation](https://github.com/facebookresearch/vjepa2)
+[Pretrained checkpoint](https://huggingface.co/facebook/vjepa2-vitl-fpc64-256)
 
 ### Simulation and data generation
 
@@ -101,7 +102,9 @@ The 95% bootstrap confidence interval for this improvement was 39.8–44.3%. The
 
 An additional experiment was conducted by providing the trained action-conditioned model with incorrect commands taken from other trajectories. The prediction error increased considerably, suggesting that the model was actually making use of the action information rather than simply benefiting from additional parameters.
 
-[Model comparison](https://github.com/sahaj-mithra/quadruped-world-model/blob/main/results/model_comparison.png) · [Detailed metrics](https://github.com/sahaj-mithra/quadruped-world-model/blob/main/results/metrics.json) · [Per-trajectory results](https://github.com/sahaj-mithra/quadruped-world-model/blob/main/results/by_trajectory.csv)
+[Model comparison](https://github.com/sahaj-mithra/quadruped-world-model/blob/main/results/model_comparison.png) 
+[Detailed metrics](https://github.com/sahaj-mithra/quadruped-world-model/blob/main/results/metrics.json) 
+[Per-trajectory results](https://github.com/sahaj-mithra/quadruped-world-model/blob/main/results/by_trajectory.csv)
 
 ### Inference performance
 
@@ -132,7 +135,8 @@ The model generally captured the direction of the resulting change, although it 
 
 This is particularly relevant for future planning applications, where a robot may need to evaluate the possible consequences of multiple candidate actions before choosing one.
 
-[Paired-turn experiment](https://github.com/sahaj-mithra/quadruped-world-model/blob/main/results/paired_turns.png) · [Detailed comparison](https://github.com/sahaj-mithra/quadruped-world-model/blob/main/results/forks.csv)
+[Paired-turn experiment](https://github.com/sahaj-mithra/quadruped-world-model/blob/main/results/paired_turns.png) 
+[Detailed comparison](https://github.com/sahaj-mithra/quadruped-world-model/blob/main/results/forks.csv)
 
 ## 6. Observations and Limitations
 
