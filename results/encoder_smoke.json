@@ -1,0 +1,26 @@
+{
+  "gpu": "NVIDIA L4",
+  "torch": "2.8.0+cu128",
+  "cuda": "12.8",
+  "dtype": "bfloat16",
+  "frozen_parameters": 303885312,
+  "trainable_parameters": 0,
+  "pixels": [
+    1,
+    2,
+    3,
+    256,
+    256
+  ],
+  "tokens": [
+    1,
+    256,
+    1024
+  ],
+  "pooled": [
+    1,
+    1024
+  ],
+  "latency_ms_batch1": 27.90746199991645,
+  "peak_cuda_allocated_mib": 597.86669921875
+}

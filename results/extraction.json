@@ -1,0 +1,54 @@
+{
+  "main_shapes": {
+    "z": [
+      2880,
+      1024
+    ],
+    "y": [
+      2880,
+      1024
+    ],
+    "state": [
+      2880,
+      37
+    ],
+    "action": [
+      2880,
+      4,
+      3
+    ],
+    "trajectory": [
+      2880
+    ],
+    "split": [
+      2880
+    ],
+    "start_frame": [
+      2880
+    ]
+  },
+  "raw_rgb_dtype": "uint8",
+  "cached_embedding_dtype": "float32",
+  "pooling": "float32 mean over all output tokens",
+  "batch_size_limit": 16,
+  "total_clips_including_forks": 5888,
+  "input_per_clip": [
+    2,
+    3,
+    256,
+    256
+  ],
+  "tokens_per_clip": [
+    256,
+    1024
+  ],
+  "pooled_dim": 1024,
+  "elapsed_s": 43.05152405700005,
+  "preprocessing_encoding_pooling_seconds": 31.431877887999462,
+  "ms_per_clip_amortized": 5.338294478260779,
+  "split_counts": {
+    "test": 576,
+    "train": 2016,
+    "val": 288
+  }
+}
